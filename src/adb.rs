@@ -27,6 +27,12 @@ pub fn native_path(value: &str) -> Result<PathBuf> {
     Ok(value.into())
 }
 
+#[cfg(windows)]
+pub fn git_bash() -> Result<Command> {
+    // A bare bash.exe can resolve to the WSL launcher before Git's PATH entry.
+    Ok(Command::new(native_path("/usr/bin/bash.exe")?))
+}
+
 fn executable() -> Result<PathBuf> {
     if let Ok(path) = env::var("ANDROID_ADB_COMMAND")
         && !path.is_empty()

@@ -63,21 +63,22 @@ impl Adb {
         })
     }
 
-    fn command(&self) -> Command {
+    fn command(&self) -> Result<Command> {
         #[cfg(windows)]
         if self.executable.extension().is_none() {
-            let mut cmd = Command::new("bash");
+            let mut cmd = crate::adb::git_bash()
+                .map_err(|e| Fatal(format!("Cannot locate Git Bash for the ADB script: {e}")))?;
             cmd.args(["-c", r#"exec "$@""#, "adb"])
                 .arg(&self.executable);
-            return cmd;
+            return Ok(cmd);
         }
-        Command::new(&self.executable)
+        Ok(Command::new(&self.executable))
     }
 }
 
 impl Device for Adb {
     fn invoke(&self, args: &[&str]) -> Result<Reply> {
-        let mut cmd = self.command();
+        let mut cmd = self.command()?;
         if !self.serial.is_empty() {
             cmd.args(["-s", &self.serial]);
         }
@@ -124,11 +125,10 @@ exit 17
             executable,
             serial: String::new(),
         };
-        let status = adb
-            .command()
-            .args(["space quote \" $value", ""])
-            .status()
-            .unwrap();
+        let mut cmd = adb.command().unwrap();
+        #[cfg(windows)]
+        assert!(std::path::Path::new(cmd.get_program()).is_absolute());
+        let status = cmd.args(["space quote \" $value", ""]).status().unwrap();
         assert_eq!(status.code(), Some(17));
     }
 }

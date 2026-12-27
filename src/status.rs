@@ -143,7 +143,7 @@ mod tests {
 
     #[test]
     fn quoted_remote_paths_are_read_literally() {
-        use std::{fs, process::Command};
+        use std::fs;
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("space '; printf injected; '");
         fs::create_dir(&path).unwrap();
@@ -151,7 +151,11 @@ mod tests {
         let raw = r#"{"expires_at_epoch":200}"#;
         fs::write(&file, raw).unwrap();
         let command = read_command(path.file_name().unwrap().to_str().unwrap());
-        let result = Command::new("bash")
+        #[cfg(windows)]
+        let mut shell = adb::git_bash().unwrap();
+        #[cfg(not(windows))]
+        let mut shell = std::process::Command::new("bash");
+        let result = shell
             .args(["-c", &command])
             .current_dir(dir.path())
             .output()
